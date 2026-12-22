@@ -1,0 +1,33 @@
+{
+  "name": "roster-check",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run --pool=threads",
+    "format": "prettier --write src tests index.html vite.config.ts tsconfig.json package.json"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^27.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^27.4.0",
+    "prettier": "^3.7.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.5",
+    "vitest": "^4.0.0"
+  }
+}

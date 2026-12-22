@@ -1,0 +1,257 @@
+import { useState } from "react";
+import {
+  ChevronDown,
+  ClipboardList,
+  FileText,
+  Search,
+  ChevronRight,
+  Inbox,
+  Copy,
+  FileSpreadsheet,
+  FolderArchive,
+} from "lucide-react";
+import type { Member, Audit, Checked } from "./lib/model";
+import { display, labels, review, type Translate } from "./lib/outputs";
+type Row = { member?: Member; submissions: Checked[] };
+export function Results({
+  data,
+  t,
+  edit,
+  copy,
+  xlsx,
+  pack,
+  settings,
+}: {
+  settings: (panel: "copy" | "pack") => void;
+  data: Audit;
+  t: Translate;
+  edit: (item: Checked) => void;
+  copy: () => void;
+  xlsx: () => void;
+  pack: () => void;
+}) {
+  const [tab, setTab] = useState(0),
+    [q, search] = useState("");
+  const { people, files } = data;
+  const unassigned = files.filter((f) => !f.member);
+  const alone = (set: Checked[]): Row[] =>
+    set.map((f) => ({ submissions: [f], member: f.member }));
+  const all: Row[] = [
+    ...people,
+    ...alone(unassigned.filter((f) => f.reason !== "ignored")),
+  ];
+  const tabs: [string, Row[]][] = [
+    [t("全部", "All"), all],
+    [t("已提交", "Received"), people.filter((p) => p.submissions.length)],
+    [t("未交", "Missing"), people.filter((p) => !p.submissions.length)],
+    [
+      t("重复提交", "Duplicates"),
+      people.filter((p) => p.submissions.length > 1),
+    ],
+    [t("待人工确认", "Review"), alone(files.filter(review))],
+    [
+      t("格式/大小异常", "Issues"),
+      alone(files.filter((p) => p.issues.length && p.reason !== "ignored")),
+    ],
+    [
+      t("名单外", "Unmatched"),
+      alone(files.filter((p) => p.reason === "outside")),
+    ],
+    [
+      t("已忽略", "Ignored"),
+      alone(files.filter((p) => p.reason === "ignored")),
+    ],
+  ];
+  const rows = tabs[tab][1].filter(
+    ({ member: m, submissions: s }) =>
+      !q.trim() ||
+      [
+        m && display(m),
+        ...s.flatMap((f) => [f.file.path, ...f.candidates.map(display)]),
+      ]
+        .join(" ")
+        .normalize("NFKC")
+        .toLowerCase()
+        .includes(q.trim().normalize("NFKC").toLowerCase()),
+  );
+  const { issues, reasons } = labels(t);
+  return (
+    <section className="card results">
+      <div className="line toolbar">
+        <h2>
+          <ClipboardList />
+          {t("核对结果", "Results")}
+        </h2>
+        <div className="actions">
+          <div className="split">
+            <button disabled={!tabs[2][1].length} onClick={copy}>
+              <Copy />
+              {t("复制催交通知", "Reminder")}
+            </button>
+            <button
+              disabled={!tabs[2][1].length}
+              title={t("编辑通知", "Edit reminder")}
+              aria-label={t("编辑通知", "Edit reminder")}
+              onClick={() => settings("copy")}
+            >
+              <ChevronDown />
+            </button>
+          </div>
+          <button disabled={!people.length && !files.length} onClick={xlsx}>
+            <FileSpreadsheet />
+            {t("导出 Excel", "Excel")}
+          </button>
+          <div className="split">
+            <button
+              className="primary"
+              disabled={!tabs[1][1].length}
+              onClick={pack}
+            >
+              <FolderArchive />
+              {t("打包 ZIP", "Export ZIP")}
+            </button>
+            <button
+              className="primary"
+              disabled={!tabs[1][1].length}
+              title={t("命名与打包设置", "ZIP options")}
+              aria-label={t("命名与打包设置", "ZIP options")}
+              onClick={() => settings("pack")}
+            >
+              <ChevronDown />
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="line filters">
+        <div className="tabs">
+          {tabs.map(([name, items], i) =>
+            i === 7 && !items.length && tab !== 7 ? null : (
+              <button
+                key={i}
+                aria-pressed={tab === i}
+                onClick={() => setTab(i)}
+              >
+                {name}
+                <span>{items.length}</span>
+              </button>
+            ),
+          )}
+        </div>
+        <label className="search">
+          <Search />
+          <input
+            aria-label={t("搜索", "Search")}
+            type="search"
+            value={q}
+            placeholder={t("搜索姓名、编号、文件", "Name, ID, file")}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+      </div>
+      {!rows.length ? (
+        <div className="empty">
+          <Inbox />
+          <strong>
+            {!all.length && !files.length
+              ? t("等待导入数据", "Awaiting data")
+              : t("没有符合条件的记录", "No matching records")}
+          </strong>
+          <small>
+            {!all.length && !files.length
+              ? t(
+                  "导入名单和文件后，核对结果将显示在这里",
+                  "Import a roster and files to see results here.",
+                )
+              : t("试试其他筛选条件", "Try another filter.")}
+          </small>
+        </div>
+      ) : (
+        <div className="table">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  t("姓名 / 编号", "Name / ID"),
+                  t("班级 / 部门", "Group"),
+                  t("收件状态", "Status"),
+                  t("文件 / 匹配依据", "Files / Match"),
+                  t("操作", "Action"),
+                ].map((s) => (
+                  <th key={s}>{s}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ member: m, submissions: s }) => {
+                const status = !m
+                  ? s[0].reason === "ignored"
+                    ? 7
+                    : review(s[0])
+                      ? 4
+                      : 6
+                  : s.length === 0
+                    ? 2
+                    : (tab === 5
+                          ? people.find((p) => p.member === m)!.submissions
+                              .length
+                          : s.length) > 1
+                      ? 3
+                      : 1;
+                return (
+                  <tr key={m && tab !== 5 ? "m" + m.key : "f" + s[0].file.key}>
+                    <td>
+                      <strong>{m?.name || "—"}</strong>
+                      <small>{m?.id}</small>
+                    </td>
+                    <td>{m?.group || "—"}</td>
+                    <td>
+                      <span className={"tag c" + status}>
+                        {tabs[status][0]}
+                      </span>
+                    </td>
+                    <td colSpan={2}>
+                      {s.length
+                        ? s.map((f) => (
+                            <button
+                              className="file"
+                              key={f.file.key}
+                              onClick={() => edit(f)}
+                            >
+                              <FileText />
+                              <span className="meta">
+                                <span>{f.file.path}</span>
+                                <small>
+                                  {reasons[f.reason]} ·{" "}
+                                  {f.file.size.toLocaleString()} B{" "}
+                                  {review(f)
+                                    ? " · " +
+                                      f.candidates
+                                        .slice(0, 3)
+                                        .map((m) => m.name)
+                                        .join(" / ")
+                                    : ""}
+                                </small>
+                              </span>
+                              {f.issues.map((i) => (
+                                <span key={i} className="tag c2">
+                                  {issues[i]}
+                                </span>
+                              ))}
+                              <b>
+                                {t("调整", "Edit")}
+                                <ChevronRight />
+                              </b>
+                            </button>
+                          ))
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
