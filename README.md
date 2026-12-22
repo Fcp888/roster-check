@@ -6,11 +6,9 @@
 
 **一份名单，一堆文件，谁还没交？** 本地核对、生成催交通知、批量重命名打包，原文件保持不变。
 
-[English](#english) · [中文](#中文) · [Development / 本地开发](#development) · [MIT](LICENSE)
+[在线体验 / Live Demo](https://fcp888.github.io/roster-check/) · [English](#english) · [中文](#中文) · [Development / 本地开发](#development) · [MIT](LICENSE)
 
-<!-- Screenshot slot: capture the built app with Try demo data at 1440 × 960.
-Save as docs/demo.png and replace this comment with ![Demo / 示例核对结果](docs/demo.png).
-只截示例模式，不要提交真实名单、文件名或下载报告。 -->
+![Roster Check demo / 示例核对结果](docs/demo.png)
 
 ## English
 
