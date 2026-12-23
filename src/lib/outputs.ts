@@ -36,6 +36,127 @@ export const review = (r: Checked) =>
   r.reason === "similar" || r.reason === "conflict";
 export const display = (m: Member) =>
   [m.name, m.id, m.group].filter(Boolean).join(" · ");
+
+function blankGroup(names: Set<string>, t: Translate) {
+  const label = t("未分组", "Other");
+  let name = label;
+  for (let i = 2; names.has(name); i++) name = `${label} (${i})`;
+  return name;
+}
+
+// Keep the original key (including "") for selection across language changes.
+export function groupsByName({ people }: Audit, t: Translate) {
+  const names = new Set(people.map((p) => p.member.group));
+  const other = blankGroup(names, t);
+  const groups = new Map<
+    string,
+    {
+      group: string;
+      total: number;
+      received: number;
+      missing: number;
+      duplicates: number;
+      rate: number;
+    }
+  >();
+  for (const key of names)
+    groups.set(key, {
+      group: key || other,
+      total: 0,
+      received: 0,
+      missing: 0,
+      duplicates: 0,
+      rate: 0,
+    });
+  for (const { member, submissions } of people) {
+    const g = groups.get(member.group)!;
+    g.total++;
+    if (submissions.length) g.received++;
+    else g.missing++;
+    if (submissions.length > 1) g.duplicates++;
+  }
+  for (const g of groups.values()) g.rate = g.received / g.total;
+  return groups;
+}
+
+export function groupStats(audit: Audit, t: Translate) {
+  return Array.from(groupsByName(audit, t).values());
+}
+
+export const percent = (rate: number) => Math.round(rate * 1000) / 10 + "%";
+const memberHeader = (t: Translate) => [
+  t("编号", "ID"),
+  t("姓名", "Name"),
+  t("分组", "Group"),
+];
+const groupHeader = (t: Translate) => [
+  t("分组", "Group"),
+  t("人数", "Members"),
+  t("已提交", "Received"),
+  t("未交", "Missing"),
+  t("重复提交", "Duplicates"),
+  t("提交率", "Rate"),
+];
+
+export function missingCsvRows({ people }: Audit, t: Translate) {
+  return [
+    memberHeader(t),
+    ...people
+      .filter((p) => !p.submissions.length)
+      .map(({ member: m }) => [m.id, m.name, m.group]),
+  ];
+}
+
+function markdownText(value: string) {
+  return value.replace(/[\r\n]+/g, " ").replace(/[\\|`*_~[\]<>]/g, "\\$&");
+}
+
+export function markdownSummary(audit: Audit, t: Translate) {
+  const groups = groupsByName(audit, t);
+  const missing = new Map<string, string[]>();
+  let received = 0,
+    duplicates = 0;
+  const header = groupHeader(t);
+  const lines = [
+    `| ${header.join(" | ")} |`,
+    "| --- | ---: | ---: | ---: | ---: | ---: |",
+  ];
+  for (const [key, g] of groups) {
+    received += g.received;
+    duplicates += g.duplicates;
+    if (g.missing) missing.set(key, []);
+    lines.push(
+      `| ${markdownText(g.group)} | ${g.total} | ${g.received} | ${g.missing} | ${g.duplicates} | ${percent(g.rate)} |`,
+    );
+  }
+  for (const { member: m, submissions } of audit.people) {
+    if (!submissions.length)
+      missing
+        .get(m.group)!
+        .push(markdownText([m.name, m.id].filter(Boolean).join(" · ")));
+  }
+  const total = audit.people.length;
+  const counts = [
+    total,
+    received,
+    total - received,
+    duplicates,
+    percent(total ? received / total : 0),
+  ];
+  return [
+    "# " + t("收件概览", "Submission summary"),
+    counts.map((n, i) => `${header[i + 1]} ${n}`).join(" · "),
+    "## " + t("分组统计", "By group"),
+    lines.join("\n"),
+    "## " + t("未交名单", "Missing members"),
+    Array.from(
+      missing,
+      ([key, names]) =>
+        `- **${markdownText(groups.get(key)!.group)}** (${names.length})  ${names.join(t("、", ", "))}`,
+    ).join("\n") || t("无", "None"),
+  ].join("\n\n");
+}
+
 export function reminder(
   missing: Member[],
   template: string,
@@ -43,9 +164,12 @@ export function reminder(
   t: Translate,
 ) {
   const groups = new Map<string, string[]>();
+  const other = blankGroup(new Set(missing.map((m) => m.group)), t);
   for (const m of missing) {
-    const key = m.group || t("未分组", "Other");
-    groups.set(key, [...(groups.get(key) ?? []), "@" + (m.name || m.id)]);
+    const key = m.group || other;
+    const list = groups.get(key) ?? [];
+    list.push("@" + (m.name || m.id));
+    groups.set(key, list);
   }
   const list = Array.from(
     groups,
@@ -89,7 +213,7 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
     [t("已忽略", "Ignored"), files.length - active.length],
     [t("打包文件", "Selected"), plan.length],
   ];
-  const memberHead = [t("编号", "ID"), t("姓名", "Name"), t("分组", "Group")];
+  const memberHead = memberHeader(t);
   const detail = [
     [
       ...memberHead,
@@ -151,6 +275,17 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
     [t("汇总", "Summary")]: summary,
     [t("成员明细", "Members")]: detail,
     [t("文件核查", "File issues")]: fileRows,
+    [t("分组统计", "By group")]: [
+      groupHeader(t),
+      ...groupStats(audit, t).map((g) => [
+        g.group,
+        g.total,
+        g.received,
+        g.missing,
+        g.duplicates,
+        g.rate,
+      ]),
+    ],
   };
 }
 export type Sheets = ReturnType<typeof sheets>;
@@ -183,6 +318,9 @@ export async function excel(data: Sheets) {
         row.map((v) => (typeof v === "string" ? v.slice(0, 32767) : v)),
       ),
     );
+    if (name === "By group" || name === "分组统计") {
+      for (let row = 2; row <= rows.length; row++) ws["F" + row].z = "0.0%";
+    }
     ws["!cols"] = rows[0].map((_, i) => ({
       wch: Math.min(
         65,

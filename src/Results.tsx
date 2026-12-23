@@ -15,6 +15,9 @@ import { display, labels, review, type Translate } from "./lib/outputs";
 type Row = { member?: Member; submissions: Checked[] };
 export function Results({
   data,
+  groups,
+  group,
+  setGroup,
   t,
   edit,
   copy,
@@ -24,6 +27,9 @@ export function Results({
 }: {
   settings: (panel: "copy" | "pack") => void;
   data: Audit;
+  groups: ReadonlyMap<string, { group: string }>;
+  group?: string;
+  setGroup: (value: string | undefined) => void;
   t: Translate;
   edit: (item: Checked) => void;
   copy: () => void;
@@ -32,7 +38,20 @@ export function Results({
 }) {
   const [tab, setTab] = useState(0),
     [q, search] = useState("");
-  const { people, files } = data;
+  const people =
+    group === undefined
+      ? data.people
+      : data.people.filter((p) => p.member.group === group);
+  const files =
+    group === undefined
+      ? data.files
+      : data.files.filter((f) =>
+          f.member
+            ? f.member.group === group
+            : f.candidates.some((m) => m.group === group),
+        );
+  const hasReceived = data.people.some((p) => p.submissions.length);
+  const hasMissing = data.people.some((p) => !p.submissions.length);
   const unassigned = files.filter((f) => !f.member);
   const alone = (set: Checked[]): Row[] =>
     set.map((f) => ({ submissions: [f], member: f.member }));
@@ -82,18 +101,28 @@ export function Results({
   return (
     <section className="card results">
       <div className="line toolbar">
-        <h2>
-          <ClipboardList />
-          {t("核对结果", "Results")}
-        </h2>
+        <div>
+          <h2>
+            <ClipboardList />
+            {t("核对结果", "Results")}
+          </h2>
+          {group !== undefined && (
+            <small>
+              {t(
+                "通知和导出包含所有分组。",
+                "Reminders and exports include all groups.",
+              )}
+            </small>
+          )}
+        </div>
         <div className="actions">
           <div className="split">
-            <button disabled={!tabs[2][1].length} onClick={copy}>
+            <button disabled={!hasMissing} onClick={copy}>
               <Copy />
               {t("复制催交通知", "Reminder")}
             </button>
             <button
-              disabled={!tabs[2][1].length}
+              disabled={!data.people.length}
               title={t("编辑通知", "Edit reminder")}
               aria-label={t("编辑通知", "Edit reminder")}
               onClick={() => settings("copy")}
@@ -101,22 +130,21 @@ export function Results({
               <ChevronDown />
             </button>
           </div>
-          <button disabled={!people.length && !files.length} onClick={xlsx}>
+          <button
+            disabled={!data.people.length && !data.files.length}
+            onClick={xlsx}
+          >
             <FileSpreadsheet />
             {t("导出 Excel", "Excel")}
           </button>
           <div className="split">
-            <button
-              className="primary"
-              disabled={!tabs[1][1].length}
-              onClick={pack}
-            >
+            <button className="primary" disabled={!hasReceived} onClick={pack}>
               <FolderArchive />
               {t("打包 ZIP", "Export ZIP")}
             </button>
             <button
               className="primary"
-              disabled={!tabs[1][1].length}
+              disabled={!hasReceived}
               title={t("命名与打包设置", "ZIP options")}
               aria-label={t("命名与打包设置", "ZIP options")}
               onClick={() => settings("pack")}
@@ -141,19 +169,37 @@ export function Results({
             ),
           )}
         </div>
-        <label className="search">
-          <Search />
-          <input
-            aria-label={t("搜索", "Search")}
-            type="search"
-            value={q}
-            placeholder={t(
-              "姓名、编号、文件、组号",
-              "Name, ID, file, group ID",
-            )}
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
+        <div className="actions filter-controls">
+          {groups.size > 1 && (
+            <select
+              aria-label={t("分组", "Group")}
+              value={group === undefined ? "" : groups.get(group)?.group}
+              onChange={(e) =>
+                setGroup(e.target.selectedOptions[0].dataset.group)
+              }
+            >
+              <option value="">{t("全部分组", "All groups")}</option>
+              {Array.from(groups, ([key, g]) => (
+                <option key={key} data-group={key} value={g.group}>
+                  {g.group}
+                </option>
+              ))}
+            </select>
+          )}
+          <label className="search">
+            <Search />
+            <input
+              aria-label={t("搜索", "Search")}
+              type="search"
+              value={q}
+              placeholder={t(
+                "姓名、编号、文件、组号",
+                "Name, ID, file, group ID",
+              )}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+        </div>
       </div>
       {!rows.length ? (
         <div className="empty">

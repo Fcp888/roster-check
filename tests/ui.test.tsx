@@ -43,11 +43,182 @@ async function mount() {
     flushSync(() => el('dialog input[name="sameContent"]').click());
     click("Apply rules");
   };
-  return { el, click, wait, flushSync, window, toggleContent };
+  const enter = (selector: string, value: string) =>
+    flushSync(() => {
+      const input = el(selector);
+      Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(input),
+        "value",
+      )!.set!.call(input, value);
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  const pasteRoster = async (rows: string[]) => {
+    click("Paste text");
+    enter("dialog textarea", ["ID,Name,Group", ...rows].join("\n"));
+    click("Preview");
+    await wait("dialog fieldset:not([disabled]) select");
+    click("Import · " + rows.length);
+  };
+  const groupFilter = () => el(".filters select") as HTMLSelectElement;
+  const chooseGroup = (value: string) =>
+    flushSync(() => {
+      const select = groupFilter();
+      select.value = value;
+      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    });
+  const search = (value: string) => enter("input[type=search]", value);
+  return {
+    el,
+    click,
+    wait,
+    flushSync,
+    window,
+    toggleContent,
+    search,
+    pasteRoster,
+    groupFilter,
+    chooseGroup,
+  };
 }
 
+it("syncs group bars and dropdown with scoped counts, candidate files, search and tabs", async () => {
+  const { click, wait, el, flushSync, search, groupFilter, chooseGroup } =
+    await mount();
+  click("EN");
+  click("Try demo data");
+  await wait("table");
+  const bars =
+    document.querySelectorAll<HTMLButtonElement>(".group-bars button");
+  expect(bars).toHaveLength(2);
+  expect(bars[1].querySelector("small")?.textContent).toBe("8/16");
+  expect(bars[1].querySelector("strong")?.textContent).toBe("50%");
+  flushSync(() => bars[1].click());
+  expect(groupFilter().value).toBe("计科 2 班");
+  expect(el(".toolbar small").textContent).toContain("include all groups");
+  expect(bars[1].getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(18);
+  click("Received8");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(8);
+  click("Missing8");
+  search("2024032");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+  expect(el("tbody").textContent).toContain("苏念");
+  chooseGroup("计科 1 班");
+  expect(bars[0].getAttribute("aria-pressed")).toBe("true");
+  expect(el(".tabs [aria-pressed=true]").textContent).toBe("Missing0");
+  expect(el(".empty")).toBeTruthy();
+  search("");
+  click("Duplicates2");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+  click("Review1");
+  expect(el("tbody").textContent).toContain("张伟.pdf");
+  expect(el("tbody").textContent).not.toContain("唐浩宇.pdf");
+  click("Issues5");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(5);
+  expect(el("tbody").textContent).not.toContain("新建文档.docx");
+  chooseGroup("计科 2 班");
+  expect(el(".tabs [aria-pressed=true]").textContent).toBe("Issues0");
+  click("Unmatched0");
+  flushSync(() => bars[1].click());
+  expect(groupFilter().value).toBe("");
+  expect(el(".toolbar small")).toBeNull();
+  expect(el(".tabs [aria-pressed=true]").textContent).toBe("Unmatched3");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(3);
+});
+
+it("distinguishes a blank group across languages and clears a vanished group even after undo", async () => {
+  const { click, el, pasteRoster, groupFilter, chooseGroup } = await mount();
+  click("EN");
+  await pasteRoster(["001,Amy,", "002,Bo,Other"]);
+  chooseGroup("Other (2)");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+  expect(el("tbody").textContent).toContain("Amy");
+  click("中文");
+  expect(groupFilter().value).toBe("未分组");
+  click("EN");
+  await pasteRoster(["003,Cat,North", "004,Dan,South"]);
+  expect(groupFilter().value).toBe("");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+  click("Undo");
+  expect(groupFilter().value).toBe("");
+  chooseGroup("Other");
+  expect(el("tbody").textContent).toContain("Bo");
+  chooseGroup("");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+  await pasteRoster(["005,Eve,North"]);
+  expect(groupFilter()).toBeNull();
+  expect(el(".group-bars")).toBeNull();
+  expect(el("tbody").textContent).toContain("Eve");
+});
+
+it("downloads the full missing CSV and offers the exact Markdown for manual copy on denial", async () => {
+  const { click, el, wait, flushSync, window, pasteRoster, chooseGroup } =
+    await mount();
+  const writeText = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("denied"))
+    .mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const url = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:missing");
+  const download = vi
+    .spyOn(window.HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  click("EN");
+  await pasteRoster(["001,=Amy,East", "002,Bo,West"]);
+  chooseGroup("West");
+  flushSync(() => el('[aria-label="Edit reminder"]').click());
+  click("Missing CSV");
+  expect(download.mock.instances[0]).toMatchObject({ download: "Missing.csv" });
+  const blob = url.mock.calls[0][0] as Blob;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  expect(new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)).toBe(
+    `\uFEFF"ID","Name","Group"\r\n"001","'=Amy","East"\r\n"002","Bo","West"`,
+  );
+  click("Copy Markdown");
+  await wait('dialog [role="status"]');
+  expect(el('dialog [role="status"]').textContent).toContain("copy manually");
+  const preview = el("dialog label textarea[readonly]") as HTMLTextAreaElement;
+  expect(preview.value).toBe(writeText.mock.calls[0][0]);
+  expect(preview.value).toContain("## By group");
+  expect(preview.value).toContain("=Amy · 001");
+  expect(preview.value).toContain("Bo · 002");
+  click("Copy Markdown");
+  await wait(".toast");
+  expect(el("dialog")).toBeNull();
+  expect(el(".toast").textContent).toBe("Markdown copied");
+  click("Reminder");
+  await expect.poll(() => writeText.mock.calls.length).toBe(3);
+  expect(writeText.mock.calls[2][0]).toContain("2 submissions missing");
+});
+
+it("keeps Markdown available from the reminder menu after everyone submits", async () => {
+  const { click, el, wait, flushSync, window, pasteRoster } = await mount();
+  click("EN");
+  await pasteRoster(["001,Amy,East"]);
+  const picker = document.querySelectorAll("input[type=file]")[1];
+  Object.defineProperty(picker, "files", {
+    value: [new File(["%PDF-1.6"], "001.pdf")],
+  });
+  flushSync(() =>
+    picker.dispatchEvent(new window.Event("change", { bubbles: true })),
+  );
+  await wait("tbody .file");
+  expect(el(".toolbar .split button:disabled").textContent).toBe("Reminder");
+  flushSync(() => el('[aria-label="Edit reminder"]').click());
+  expect(el(".report-actions button:disabled").textContent).toBe("Missing CSV");
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  click("Copy Markdown");
+  await wait(".toast");
+  expect(writeText.mock.calls[0][0]).toContain("Rate 100%");
+  expect(writeText.mock.calls[0][0]).toContain("## Missing members\n\nNone");
+});
+
 it("shows bilingual content badges in Issues, searches by group and undoes a toggle", async () => {
-  const { el, click, wait, flushSync, window, toggleContent } = await mount();
+  const { el, click, wait, search, toggleContent } = await mount();
   click("体验示例数据");
   await wait("table");
   const badges = () =>
@@ -59,15 +230,6 @@ it("shows bilingual content badges in Issues, searches by group and undoes a tog
   click("EN");
   click("Issues6");
   expect(badges()).toEqual(["Same content C001", "Same content C001"]);
-  const search = (value: string) =>
-    flushSync(() => {
-      const input = el("input[type=search]");
-      Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      )!.set!.call(input, value);
-      input.dispatchEvent(new window.Event("input", { bubbles: true }));
-    });
   search("c001");
   expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
   expect(el("tbody").textContent).toContain("李欣怡.pdf");

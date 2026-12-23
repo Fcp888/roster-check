@@ -34,7 +34,19 @@ import {
 } from "./lib/fileChecks";
 import { demo } from "./lib/demo";
 import { audit } from "./lib/matcher";
-import { download, excel, reminder, review, sheets, zip } from "./lib/outputs";
+import {
+  csv,
+  download,
+  excel,
+  groupsByName,
+  markdownSummary,
+  missingCsvRows,
+  percent,
+  reminder,
+  review,
+  sheets,
+  zip,
+} from "./lib/outputs";
 import { plan, initialOptions } from "./lib/renamer";
 
 type Session = {
@@ -72,6 +84,8 @@ export default function App() {
   const [options, update] = useState(initialOptions);
   const [message, customize] = useState<string>();
   const [deadline, due] = useState("");
+  const [markdownPreview, setMarkdownPreview] = useState("");
+  const [group, setGroup] = useState<string>();
   const [epoch, refresh] = useState(0);
   const roster = useRef<HTMLInputElement>(null),
     files = useRef<HTMLInputElement>(null),
@@ -86,6 +100,9 @@ export default function App() {
     () => plan(data, options, session.rules.strategy),
     [data, options, session.rules.strategy],
   );
+  const groups = groupsByName(data, t);
+  if (group !== undefined && (groups.size < 2 || !groups.has(group)))
+    setGroup(undefined);
   const missing = data.people
     .filter((p) => !p.submissions.length)
     .map((p) => p.member);
@@ -106,6 +123,7 @@ export default function App() {
   }, [notice]);
   function close() {
     show("");
+    setMarkdownPreview("");
     map(undefined);
     select(undefined);
     paste("");
@@ -189,13 +207,15 @@ export default function App() {
     refresh(epoch + 1);
   }
   const report = () => sheets(data, planned, t);
-  function copy() {
-    if (!text.trim()) return show("copy");
+  function copy(markdown = false) {
+    const content = markdown ? markdownSummary(data, t) : text;
+    if (!content.trim()) return show("copy");
     void run(
       async () => {
         try {
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(content);
         } catch (error) {
+          setMarkdownPreview(markdown ? content : "");
           show("copy");
           throw error;
         }
@@ -206,7 +226,9 @@ export default function App() {
                 "已复制 · 还有文件待确认，请核实名单后发送",
                 "Copied · Verify pending files before sending",
               )
-            : t("通知已复制", "Copied"),
+            : markdown
+              ? t("Markdown 已复制", "Markdown copied")
+              : t("通知已复制", "Copied"),
         );
       },
       t(
@@ -386,7 +408,35 @@ export default function App() {
             <progress
               max={people.length || 1}
               value={people.length - missing.length}
+              aria-label={t("总提交进度", "Overall progress")}
             />
+            {groups.size > 1 && (
+              <div
+                className="group-bars"
+                role="group"
+                aria-label={t("按分组筛选", "Filter by group")}
+              >
+                {Array.from(groups, ([key, g]) => (
+                  <button
+                    key={key}
+                    title={g.group}
+                    aria-pressed={group === key}
+                    onClick={() => setGroup(group === key ? undefined : key)}
+                  >
+                    <span>{g.group}</span>
+                    <progress
+                      max={g.total}
+                      value={g.received}
+                      aria-hidden="true"
+                    />
+                    <small>
+                      {g.received}/{g.total}
+                    </small>
+                    <strong>{percent(g.rate)}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
             {session.demo && (
               <small className="skip">
                 {t(
@@ -491,11 +541,14 @@ export default function App() {
           key={epoch}
           t={t}
           data={data}
+          groups={groups}
+          group={group}
+          setGroup={setGroup}
           edit={(f) => {
             select(f);
             show("edit");
           }}
-          copy={copy}
+          copy={() => copy()}
           pack={pack}
           settings={show}
           xlsx={() =>
@@ -613,37 +666,72 @@ export default function App() {
                     )}
                   </p>
                 )}
-                <label>
-                  {t("通知模板", "Template")}
-                  <textarea
-                    rows={3}
-                    value={template}
-                    onChange={(e) => customize(e.target.value)}
-                  />
-                </label>
-                <small>{"{count}  {deadline}  {list}"}</small>
-                <label>
-                  {t("截止时间", "Deadline")}
-                  <input
-                    value={deadline}
-                    onChange={(e) => due(e.target.value)}
-                  />
-                </label>
-                <textarea
-                  readOnly
-                  value={text}
-                  rows={6}
-                  aria-label="Preview"
-                  onFocus={(e) => e.target.select()}
-                />
-                <button
-                  className="primary"
-                  disabled={!text.trim()}
-                  onClick={copy}
-                >
-                  <Copy />
-                  {t("复制通知", "Copy message")}
-                </button>
+                {!!missing.length && (
+                  <>
+                    <label>
+                      {t("通知模板", "Template")}
+                      <textarea
+                        rows={3}
+                        value={template}
+                        onChange={(e) => customize(e.target.value)}
+                      />
+                    </label>
+                    <small>{"{count}  {deadline}  {list}"}</small>
+                    <label>
+                      {t("截止时间", "Deadline")}
+                      <input
+                        value={deadline}
+                        onChange={(e) => due(e.target.value)}
+                      />
+                    </label>
+                    <textarea
+                      readOnly
+                      value={text}
+                      rows={6}
+                      aria-label="Preview"
+                      onFocus={(e) => e.target.select()}
+                    />
+                    <button
+                      className="primary"
+                      disabled={!text.trim()}
+                      onClick={() => copy()}
+                    >
+                      <Copy />
+                      {t("复制通知", "Copy message")}
+                    </button>
+                  </>
+                )}
+                <div className="actions report-actions">
+                  <button onClick={() => copy(true)}>
+                    <Copy />
+                    {t("复制 Markdown", "Copy Markdown")}
+                  </button>
+                  <button
+                    disabled={!missing.length}
+                    onClick={() =>
+                      download(
+                        new Blob([csv(missingCsvRows(data, t))], {
+                          type: "text/csv;charset=utf-8",
+                        }),
+                        t("未交名单.csv", "Missing.csv"),
+                      )
+                    }
+                  >
+                    <FileSpreadsheet />
+                    {t("未交 CSV", "Missing CSV")}
+                  </button>
+                </div>
+                {markdownPreview && (
+                  <label>
+                    {t("Markdown 预览", "Markdown preview")}
+                    <textarea
+                      readOnly
+                      value={markdownPreview}
+                      rows={8}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </label>
+                )}
               </>
             )}
             {panel === "pack" && (

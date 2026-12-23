@@ -26,19 +26,20 @@ Open the app and click **体验示例数据** or switch to **EN → Try demo dat
 | Collection | Drop folders recursively, pick a folder or select many files | Relative paths and timestamps, with a count of skipped system and Office files |
 | Matching | ID, then name, in the filename or immediate parent | Separate queues for conflicts, similar names and outsiders |
 | Quality | Document, image, archive, spreadsheet or custom extensions, size in MB, required name/ID, signatures | Searchable flags, including empty and unreadable files |
-| Follow-up | Grouped @mentions and editable deadline | Plain text to paste into chat or email |
-| Handoff | Latest, largest or all duplicates | Renamed ZIP with optional group folders and member CSV, plus a three-sheet Excel audit |
+| Follow-up | Grouped @mentions and editable deadline | Plain text reminder, missing-only CSV or Markdown report |
+| Handoff | Latest, largest or all duplicates | Renamed ZIP with optional group folders and member CSV, plus a four-sheet Excel audit |
 
 ### Check a collection
 
 1. Import the roster and verify the detected columns. Keep IDs as text in Excel to protect leading zeros. Pasted rows like `2024001 张三 计科1班` work. Use tabs or CSV for multi-word fields.
 2. Set **Rules** and add submissions. Documents are the default. An empty allowlist permits any extension. Adding your own data replaces the demo.
 3. Review **Review**, **Unmatched** and **Issues**. Click a file to assign, ignore or restore automatic matching. Undo keeps up to 20 session changes. Reset clears the session.
-4. The arrow beside **Reminder** edits the message. Use `{count}`, `{deadline}` and `{list}`. The main button copies it. Check pending matches before sending. Plain text cannot guarantee actual mentions in a chat app.
-5. Use the arrow beside **Export ZIP** to preview names. The main button downloads the selected copies. **Excel** exports Summary, Members and File issues with source and planned ZIP paths.
+4. Open the arrow beside **Reminder** to edit `{count}`, `{deadline}` and `{list}`, download **Missing CSV** (UTF-8 BOM with spreadsheet formula escaping), or **Copy Markdown** for totals, group progress and grouped missing names. The main button copies the reminder. Check pending matches before sending. Plain text mentions may not notify recipients.
+5. Use the arrow beside **Export ZIP** to preview names. The main button downloads the selected copies. **Excel** exports Summary, Members, File issues and **By group** with completion rates.
 
 ### Reading the results
 
+- With two or more groups, click an **Overview** bar or choose a group in **Results**. Click the same bar again to clear it. Tab counts reflect the group before search. Review files appear in each candidate’s group. Choose **All groups** to see unmatched and ignored files. Reminders and exports always cover the full roster.
 - **Same content** flags byte-identical files even when their names or owners differ. Open **Issues** and search for a group ID such as `C001` to see the matching files. Excel uses the same IDs. Review each match before drawing conclusions. This warning alone keeps files eligible for ZIP export.
 - **Rules → Check for same content** is on by default. The browser uses Web Crypto (SHA-256) locally on HTTPS or localhost, reading only non-empty files that share a size, one at a time. Turn it off before a large import to skip hashing. **Content unchecked** means a comparison could not run.
 - **Received** counts people with at least one assigned file, including invalid files. **Missing** counts those with none. Duplicates count people. Review, unmatched and issues count files and may overlap. All combines members and unresolved files. Searching or filtering only affects the view.
@@ -63,18 +64,19 @@ Signature screening reads up to 16 bytes. DOCX, XLSX and ZIP share container sig
 | 核对归属 | 优先识别文件名和直属文件夹中的编号，再看姓名。同名、冲突和近似匹配可人工处理 |
 | 规则 | 文档、图片、压缩包、表格及自定义扩展名，大小、文件命名、空文件与文件头检查 |
 | 催交 | 按组生成 @ 名单，编辑截止时间和通知模板，一键复制 |
-| 归档 | 重命名 ZIP、可选分组目录及核对报告 CSV，另可下载含汇总、成员明细、文件核查的 Excel |
+| 归档 | 重命名 ZIP、可选分组目录及核对报告 CSV。Excel 包含汇总、成员明细、文件核查和带提交率的分组统计 |
 
 ### 使用步骤
 
 1. 导入名单，预览并确认列。学号建议在 Excel 中存为文本，避免丢失前导零。粘贴时每行一人，例如 `2024001 张三 计科1班`。字段内有空格时用制表符或 CSV。导入自己的数据会清空示例。
 2. 打开「核对规则」，默认允许文档，扩展名留空表示不限。拖入收件目录或选择多个文件。
 3. 先处理「待人工确认」「名单外」「文件异常」。点击文件可指定成员、忽略、恢复自动匹配。支持撤销最近 20 次数据操作，重置会清除当前会话。
-4. 点「复制催交通知」旁的箭头调整模板。可用变量为 `{count}`、`{deadline}`、`{list}`。主按钮直接复制。发送前核对待确认文件，纯文本 @ 不保证触发群聊提醒。
+4. 点「复制催交通知」旁的箭头，可编辑模板（`{count}`、`{deadline}`、`{list}`）、下载「未交 CSV」（含 UTF-8 BOM 和公式转义），或「复制 Markdown」获取汇总、分组进度和各组未交名单。主按钮直接复制通知。发送前核对待确认文件，纯文本 @ 不保证触发群聊提醒。
 5. 点「打包 ZIP」旁的箭头预览文件名。默认 `{id}_{name}.{ext}`，另支持 `{group}`、`{orig}`（原文件名去掉扩展名）和 `{seq}`（每人从 1 开始）。保留原扩展名，清理 Windows 非法字符和设备名，重名自动追加 `_2`、`_3`。主按钮直接打包。可选择最新、最大或保留全部。
 
 ### 核对口径与隐私
 
+- 有两个及以上分组时，点击「收件概览」中的进度条或在「核对结果」选择分组，再点同一进度条取消筛选。标签数字按所选分组统计，不随搜索变化。待确认文件列在每个候选人所在组，选择「全部分组」可查看名单外和已忽略文件。通知和导出始终覆盖全部分组。
 - 「相同内容」标出字节完全一致的文件，即使文件名或提交人不同。在「文件异常」中搜索组号（如 `C001`）可查看同组文件，Excel 也会列出对应组号。请人工核实原因，仅有此提示的文件仍可打包。
 - 「核对规则 → 检查相同内容」默认开启。在 HTTPS 或 localhost 下，浏览器通过 Web Crypto 在本地逐个计算 SHA-256，仅比对大小相同的非空文件。大批量导入前可关闭。无法完成检查时会显示「内容未比对」。
 - 已提交、未交、重复提交按人数统计。已分配的异常文件也算收到。待确认、名单外和异常按文件计数，可能重叠。「全部」列出成员和未分配文件。筛选仅影响显示。
