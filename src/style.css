@@ -746,10 +746,17 @@ fieldset {
 @media (max-width: 1050px) {
   .tabs {
     gap: 12px;
+    min-width: 0;
+    width: 100%;
   }
   .filters {
     flex-direction: column-reverse;
+    flex-wrap: nowrap;
     align-items: stretch;
+  }
+  .actions.filter-controls {
+    min-width: 0;
+    width: 100%;
   }
   .search input[type="search"]:not([hidden], [type="checkbox"]) {
     width: 100%;
@@ -830,6 +837,11 @@ fieldset {
   .actions {
     flex-wrap: wrap;
   }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 0;
+  }
   .metrics strong {
     font-size: 22px;
   }
@@ -837,7 +849,20 @@ fieldset {
     font-size: 11px;
   }
   .metrics div {
-    padding-left: 2%;
+    padding-left: 10px;
+  }
+  .metrics div:nth-child(3n + 1) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .filter-controls select {
+    width: min(112px, 34%);
+    flex: none;
+    font-size: 12.5px;
+    padding: 0 6px;
+  }
+  .search input[type="search"]:not([hidden], [type="checkbox"]) {
+    font-size: 12.5px;
   }
   .target,
   .blue .target {
@@ -906,9 +931,5 @@ fieldset {
   }
   html[lang="en"] .hero p {
     width: 100%;
-  }
-  html[lang="en"] .metrics {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
   }
 }

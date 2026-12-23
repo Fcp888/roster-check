@@ -1,6 +1,7 @@
 import { splitPath, type Issue, type LocalFile, type Rules } from "./model";
 export function isJunk(path: string) {
-  return /^(?:\.ds_store$|thumbs\.db$|desktop\.ini$|~\$)/i.test(
+  if (/(?:^|\/)__MACOSX(?:\/|$)/i.test(path)) return true;
+  return /^(?:\.ds_store$|thumbs\.db$|desktop\.ini$|~\$|\._)/i.test(
     splitPath(path).base,
   );
 }

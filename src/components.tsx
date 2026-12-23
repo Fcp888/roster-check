@@ -243,7 +243,7 @@ export function Settings({
               min="0"
               defaultValue={r[k] / 1e6}
               onChange={(e) =>
-                update({ [k]: Math.max(0, Number(e.target.value)) * 1e6 })
+                update({ [k]: Math.max(0, Number(e.target.value) || 0) * 1e6 })
               }
             />
           </label>

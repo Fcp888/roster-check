@@ -110,8 +110,16 @@ export async function readRoster(file: File) {
   if (!/\.(xlsx?|csv|txt)$/i.test(file.name)) throw Error("roster");
   if (/\.(csv|txt)$/i.test(file.name)) {
     const buf = await file.arrayBuffer();
-    let text = new TextDecoder().decode(buf);
-    if (text.includes("\uFFFD")) text = new TextDecoder("gb18030").decode(buf);
+    const bytes = new Uint8Array(buf);
+    let text: string;
+    if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+      text = new TextDecoder("utf-16le").decode(buf);
+    } else if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+      text = new TextDecoder("utf-16be").decode(buf);
+    } else {
+      text = new TextDecoder().decode(buf);
+      if (text.includes("\uFFFD")) text = new TextDecoder("gb18030").decode(buf);
+    }
     return parseText(text);
   }
   const x = await import("xlsx");
