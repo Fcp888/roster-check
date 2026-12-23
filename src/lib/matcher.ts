@@ -117,6 +117,27 @@ function resolve(pool: Indexed[], path: string): Match {
 export function match(members: Member[], path: string) {
   return resolve(members.map(index), path);
 }
+function markSameContent(records: Checked[]) {
+  const groups = new Map<string, Checked[]>();
+  for (const record of records) {
+    if (record.reason === "ignored" || !record.file.size) continue;
+    const { sha256 } = record.file;
+    if (sha256 === null) record.issues.push("contentUnchecked");
+    if (!sha256) continue;
+    const group = groups.get(sha256) ?? [];
+    group.push(record);
+    groups.set(sha256, group);
+  }
+  let count = 0;
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const id = "C" + String(++count).padStart(3, "0");
+    for (const record of group) {
+      record.contentGroup = id;
+      record.issues.push("sameContent");
+    }
+  }
+}
 export function audit(
   members: Member[],
   files: LocalFile[],
@@ -152,6 +173,7 @@ export function audit(
     }
     return record;
   });
+  if (rules.sameContent) markSameContent(checked);
   return {
     files: checked,
     people: members.map((member) => ({

@@ -25,7 +25,13 @@ import {
   type Checked,
 } from "./lib/model";
 import { members, readRoster, parseText, type Table } from "./lib/rosterParser";
-import { dropped, ingest, picked, type InputFile } from "./lib/fileChecks";
+import {
+  dropped,
+  hashCandidates,
+  ingest,
+  picked,
+  type InputFile,
+} from "./lib/fileChecks";
 import { demo } from "./lib/demo";
 import { audit } from "./lib/matcher";
 import { download, excel, reminder, review, sheets, zip } from "./lib/outputs";
@@ -141,16 +147,34 @@ export default function App() {
   }
   function add(inputs: InputFile[] | Promise<InputFile[]>) {
     void run(async () => {
-      const batch = await ingest(await inputs, items.length);
-      if (!batch.files.length && !batch.skipped) throw Error();
-      if (session.demo && batch.files.length) {
-        change({ ...initial, table: undefined, ...batch });
-        refresh(epoch + 1);
-      } else
+      const previous = session.demo ? [] : items;
+      const batch = await ingest(await inputs, previous.length);
+      if (!batch.files.length) {
+        if (!batch.skipped) throw Error();
+        return change({ skipped: skipped + batch.skipped });
+      }
+      const files = await hashCandidates(
+        [...previous, ...batch.files],
+        session.rules.sameContent,
+      );
+      if (session.demo) {
         change({
-          files: [...items, ...batch.files],
-          skipped: skipped + batch.skipped,
+          ...initial,
+          table: undefined,
+          rules: session.rules,
+          files,
+          skipped: batch.skipped,
         });
+        refresh(epoch + 1);
+      } else change({ files, skipped: skipped + batch.skipped });
+    });
+  }
+  function applyRules() {
+    if (!rules.sameContent || session.rules.sameContent)
+      return change({ rules });
+    close();
+    void run(async () => {
+      change({ rules, files: await hashCandidates(items, rules.sameContent) });
     });
   }
   function reset() {
@@ -265,7 +289,7 @@ export default function App() {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap" inert={busy}>
         <input
           type="file"
           ref={roster}
@@ -307,7 +331,11 @@ export default function App() {
                   className="primary"
                   onClick={() =>
                     run(async () => {
-                      change({ ...(await demo()), overrides: {}, demo: true });
+                      change({
+                        ...(await demo(session.rules.sameContent)),
+                        overrides: {},
+                        demo: true,
+                      });
                       refresh(epoch + 1);
                     })
                   }
@@ -542,7 +570,7 @@ export default function App() {
                 apply={() => {
                   change({
                     ...(session.demo && mapping.rows !== table?.rows
-                      ? initial
+                      ? { ...initial, rules: session.rules }
                       : {}),
                     table: mapping,
                     overrides: {},
@@ -557,7 +585,7 @@ export default function App() {
                 <button
                   className="primary"
                   disabled={!!rules.max && rules.max < rules.min}
-                  onClick={() => change({ rules })}
+                  onClick={applyRules}
                 >
                   {t("应用规则", "Apply rules")}
                 </button>
@@ -644,8 +672,8 @@ export default function App() {
                         t("按班级 / 部门分文件夹", "Group into subfolders"),
                         t("附带核对报告.csv", "Include 核对报告.csv"),
                         t(
-                          "也打包格式或大小异常的文件",
-                          "Include flagged files",
+                          "也打包格式、大小或命名异常的文件",
+                          "Include files with format, size or naming issues",
                         ),
                       ][i]
                     }

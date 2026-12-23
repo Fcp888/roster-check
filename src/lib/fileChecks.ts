@@ -49,6 +49,38 @@ export function checkFile(file: LocalFile, rules: Rules): Issue[] {
     issues.push("signature");
   return issues;
 }
+// Include previous imports so a formerly unique size can acquire a match.
+export async function hashCandidates(files: LocalFile[], enabled: boolean) {
+  if (!enabled) return files;
+  const counts = new Map<number, number>();
+  for (const { size, header } of files)
+    if (size && header) counts.set(size, (counts.get(size) ?? 0) + 1);
+
+  const result = files.slice();
+  const subtle = globalThis.crypto?.subtle;
+  for (const [i, file] of files.entries()) {
+    if (!file.header || file.sha256 || (counts.get(file.size) ?? 0) < 2)
+      continue;
+    // Web Crypto needs the whole file. Read one at a time and cache only the digest.
+    let sha256 = null;
+    if (subtle) {
+      try {
+        const digest = await subtle.digest(
+          "SHA-256",
+          await file.blob.arrayBuffer(),
+        );
+        sha256 = Array.from(new Uint8Array(digest), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join("");
+      } catch {
+        // A failed read or digest must not group files or abort the batch.
+      }
+    }
+    result[i] = { ...file, sha256 };
+  }
+  return result;
+}
+
 export type InputFile = { file: File; path: string };
 export async function ingest(inputs: InputFile[], start: number) {
   const clean = inputs.filter((i) => !isJunk(i.path));

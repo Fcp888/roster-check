@@ -300,6 +300,21 @@ export function Settings({
           "A quick screen. DOCX, XLSX and ZIP share signatures. This cannot verify content integrity.",
         )}
       </small>
+      <label className="check">
+        <input
+          type="checkbox"
+          name="sameContent"
+          checked={r.sameContent}
+          onChange={(e) => update({ sameContent: e.target.checked })}
+        />
+        {t("检查相同内容", "Check for same content")} (SHA-256)
+      </label>
+      <small>
+        {t(
+          "仅在本地比对大小相同的非空文件。大批量导入时可关闭。",
+          "Only non-empty files of equal size are compared locally. Turn off for large batches.",
+        )}
+      </small>
     </>
   );
 }

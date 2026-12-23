@@ -50,7 +50,7 @@ export function Results({
     ],
     [t("待人工确认", "Review"), alone(files.filter(review))],
     [
-      t("格式/大小异常", "Issues"),
+      t("文件异常", "Issues"),
       alone(files.filter((p) => p.issues.length && p.reason !== "ignored")),
     ],
     [
@@ -67,7 +67,11 @@ export function Results({
       !q.trim() ||
       [
         m && display(m),
-        ...s.flatMap((f) => [f.file.path, ...f.candidates.map(display)]),
+        ...s.flatMap((f) => [
+          f.file.path,
+          f.contentGroup,
+          ...f.candidates.map(display),
+        ]),
       ]
         .join(" ")
         .normalize("NFKC")
@@ -143,7 +147,10 @@ export function Results({
             aria-label={t("搜索", "Search")}
             type="search"
             value={q}
-            placeholder={t("搜索姓名、编号、文件", "Name, ID, file")}
+            placeholder={t(
+              "姓名、编号、文件、组号",
+              "Name, ID, file, group ID",
+            )}
             onChange={(e) => search(e.target.value)}
           />
         </label>
@@ -233,8 +240,21 @@ export function Results({
                                 </small>
                               </span>
                               {f.issues.map((i) => (
-                                <span key={i} className="tag c2">
+                                <span
+                                  key={i}
+                                  className={
+                                    i === "sameContent"
+                                      ? "tag same-content"
+                                      : "tag c2"
+                                  }
+                                >
                                   {issues[i]}
+                                  {i === "sameContent" && (
+                                    <>
+                                      {" "}
+                                      <strong>{f.contentGroup}</strong>
+                                    </>
+                                  )}
                                 </span>
                               ))}
                               <b>

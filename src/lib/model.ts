@@ -6,6 +6,7 @@ export type LocalFile = {
   modified: number;
   blob: Blob;
   header: Uint8Array | null;
+  sha256?: string | null; // Absent until needed, null if the check failed.
 };
 export type Issue =
   | "empty"
@@ -14,6 +15,8 @@ export type Issue =
   | "extension"
   | "signature"
   | "naming"
+  | "sameContent"
+  | "contentUnchecked"
   | "unreadable";
 export type Strategy = "keep-latest" | "keep-largest" | "keep-all-numbered";
 export type Rules = {
@@ -21,6 +24,7 @@ export type Rules = {
   min: number;
   max: number;
   magic: boolean;
+  sameContent: boolean;
   naming: "any" | "id" | "name" | "both";
   strategy: Strategy;
 };
@@ -35,6 +39,7 @@ export const defaults: Rules = {
   min: 0,
   max: 0,
   magic: true,
+  sameContent: true,
   naming: "any",
   strategy: "keep-latest",
 };
@@ -44,7 +49,11 @@ export type Match = {
   member?: Member;
   candidates: Member[];
 };
-export type Checked = Match & { file: LocalFile; issues: Issue[] };
+export type Checked = Match & {
+  file: LocalFile;
+  issues: Issue[];
+  contentGroup?: string;
+};
 export type Overrides = Record<string, string | undefined>;
 export type Audit = {
   files: Checked[];

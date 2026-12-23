@@ -536,6 +536,16 @@ td:last-child {
   background: #fff0ee;
   color: #b54133;
 }
+.same-content {
+  background: #efebff;
+  color: #5940aa;
+}
+.same-content strong {
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid #c9bcf4;
+  font-variant-numeric: tabular-nums;
+}
 .c3,
 .c4,
 .warning {
@@ -543,6 +553,7 @@ td:last-child {
   color: #9b6100;
 }
 .file {
+  flex-wrap: wrap;
   font-weight: 400;
   padding: 4px;
   width: 100%;
@@ -550,7 +561,7 @@ td:last-child {
   color: #425569;
 }
 .meta {
-  flex: 1;
+  flex: 1 1 100px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -821,12 +832,6 @@ fieldset {
   }
   td:last-child {
     width: 100%;
-  }
-  .file {
-    flex-wrap: wrap;
-  }
-  .meta {
-    min-width: 100px;
   }
   .inside {
     padding: 18px;

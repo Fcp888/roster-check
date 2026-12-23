@@ -26,6 +26,8 @@ export function labels(t: Translate) {
     signature: t("文件头异常", "Bad header"),
     extension: t("扩展名异常", "Wrong extension"),
     naming: t("命名不符", "Naming"),
+    sameContent: t("相同内容", "Same content"),
+    contentUnchecked: t("内容未比对", "Content unchecked"),
     unreadable: t("读取失败", "Unreadable"),
   };
   return { reasons, issues };
@@ -61,6 +63,8 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
   const { reasons, issues } = labels(t);
   const index = new Map(plan.map((p) => [p.record, p.path]));
   const active = files.filter((f) => f.reason !== "ignored");
+  const contentGroups = (records: Checked[]) =>
+    new Set(records.map((r) => r.contentGroup).filter(Boolean));
   const count = people.filter((p) => p.submissions.length).length;
   const summary = [
     [t("项目", "Metric"), t("数量", "Count")],
@@ -77,7 +81,11 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
       t("名单外", "Unmatched"),
       files.filter((f) => f.reason === "outside").length,
     ],
-    [t("异常文件", "Invalid"), active.filter((f) => f.issues.length).length],
+    [
+      t("异常文件", "Flagged files"),
+      active.filter((f) => f.issues.length).length,
+    ],
+    [t("相同内容组数", "Same content groups"), contentGroups(active).size],
     [t("已忽略", "Ignored"), files.length - active.length],
     [t("打包文件", "Selected"), plan.length],
   ];
@@ -87,9 +95,10 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
       ...memberHead,
       t("状态", "Status"),
       t("文件数", "Files"),
-      t("异常数", "Invalid"),
+      t("异常数", "Flagged files"),
       t("原始路径", "Source paths"),
       t("打包路径", "ZIP paths"),
+      t("相同内容组号", "Same content IDs"),
     ],
     ...people.map(({ member: m, submissions: s }) => [
       m.id,
@@ -107,6 +116,7 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
         .map((f) => index.get(f))
         .filter(Boolean)
         .join("\n"),
+      [...contentGroups(s)].join(", "),
     ]),
   ];
   const fileRows = [
@@ -120,6 +130,7 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
       "Bytes",
       "UTC",
       t("打包路径", "ZIP path"),
+      t("相同内容组号", "Same content ID"),
     ],
     ...files.map((r) => [
       r.file.path,
@@ -133,6 +144,7 @@ export function sheets(audit: Audit, plan: Planned[], t: Translate) {
       r.file.size,
       new Date(r.file.modified).toISOString(),
       index.get(r) || "",
+      r.contentGroup || "",
     ]),
   ];
   return {

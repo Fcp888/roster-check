@@ -1,5 +1,6 @@
 ﻿import { detect } from "./rosterParser";
-import { ingest } from "./fileChecks";
+import { hashCandidates, ingest } from "./fileChecks";
+import { defaults } from "./model";
 
 function pdf(id: string) {
   const stream = `BT /F1 22 Tf 60 740 Td (Roster Check  /  Demo submission ${id}) Tj ET`;
@@ -24,7 +25,7 @@ function pdf(id: string) {
     "\n%%EOF"
   );
 }
-export async function demo() {
+export async function demo(sameContent = defaults.sameContent) {
   const names =
     "陈思远 李欣怡 王浩然 赵雨桐 刘子涵 张伟 林晓宇 许清扬 周可欣 徐嘉宁 黄一诺 吴昊 孙梦琪 胡睿 朱子墨 蒋晨 郑心悦 马嘉乐 高远 何沐阳 罗依依 郭俊杰 董明轩 萧雅婷 唐皓宇 谢婉清 宋安然 沈乐天 张伟 梁若曦 顾子航 苏念".split(
       " ",
@@ -52,11 +53,13 @@ export async function demo() {
       id + "_作业.pdf",
       id + "_" + name + ".docx",
     ];
+    // Two different students with one submission each sent the same PDF.
+    const pdfId = i === 2 ? rows[1][0] : id;
     add(
       paths[i] || id + "_" + name + "_课程报告.pdf",
-      i === 4 ? "" : i === 3 ? "demo text" : pdf(id),
+      i === 4 ? "" : i === 3 ? "demo text" : pdf(pdfId),
     );
-    if (i === 0 || i === 9) add(name + "_修订版.pdf", pdf(id));
+    if (i === 0 || i === 9) add(name + "_修订版.pdf", pdf(id + " revised"));
   });
   add("张伟.pdf", pdf("shared"));
   add("唐浩宇.pdf", pdf("typo"));
@@ -65,8 +68,10 @@ export async function demo() {
   add("9999999_钱小北.pdf", pdf("visitor"));
   add("Thumbs.db", "");
   add("~$课程报告.docx", "");
+  const batch = await ingest(inputs, 0);
   return {
     table: detect([["学号", "姓名", "班级"], ...rows]),
-    ...(await ingest(inputs, 0)),
+    files: await hashCandidates(batch.files, sameContent),
+    skipped: batch.skipped,
   };
 }

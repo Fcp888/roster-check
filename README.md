@@ -2,6 +2,10 @@
 
 # Roster Check · 收件核对台
 
+[![CI](https://github.com/Fcp888/roster-check/actions/workflows/deploy-pages.yml/badge.svg?branch=main)](https://github.com/Fcp888/roster-check/actions/workflows/deploy-pages.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open-007f64)](https://fcp888.github.io/roster-check/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Turn a folder of messy submissions into a missing list, a reminder and a clean ZIP.** Everything runs in your browser. Originals stay untouched.
 
 **一份名单，一堆文件，谁还没交？** 本地核对、生成催交通知、批量重命名打包，原文件保持不变。
@@ -35,9 +39,11 @@ Open the app and click **体验示例数据** or switch to **EN → Try demo dat
 
 ### Reading the results
 
+- **Same content** flags byte-identical files even when their names or owners differ. Open **Issues** and search for a group ID such as `C001` to see the matching files. Excel uses the same IDs. Review each match before drawing conclusions. This warning alone keeps files eligible for ZIP export.
+- **Rules → Check for same content** is on by default. The browser uses Web Crypto (SHA-256) locally on HTTPS or localhost, reading only non-empty files that share a size, one at a time. Turn it off before a large import to skip hashing. **Content unchecked** means a comparison could not run.
 - **Received** counts people with at least one assigned file, including invalid files. **Missing** counts those with none. Duplicates count people. Review, unmatched and issues count files and may overlap. All combines members and unresolved files. Searching or filtering only affects the view.
 - A unique ID resolves a shared name. Duplicate ID hits, contradictory evidence and multiple names go to review. Unicode compatibility forms, case and invisible characters are normalized. Similar spellings and common lookalikes only suggest candidates. Always review short names, reused IDs and generic parent folders.
-- The ZIP excludes unassigned, ignored and unreadable files. Flagged files are opt-in. Filtering comes before duplicate selection so an empty newer copy cannot replace a valid older one. Ties use timestamp, size, path and input key. Source timestamps may reflect download time.
+- The ZIP excludes unassigned, ignored and unreadable files. Files with size, format or naming issues are opt-in. Filtering comes before duplicate selection so an empty newer copy cannot replace a valid older one. Ties use timestamp, size, path and input key. Source timestamps may reflect download time.
 - `{id}_{name}.{ext}` is the default. `{group}`, `{orig}` (original stem) and `{seq}` (one-based within a member) also work. The original extension is retained. Windows-reserved names and punctuation are sanitized. Case-insensitive collisions get `_2`, `_3`, etc.
 
 ### Privacy and limits
@@ -63,15 +69,17 @@ Signature screening reads up to 16 bytes. DOCX, XLSX and ZIP share container sig
 
 1. 导入名单，预览并确认列。学号建议在 Excel 中存为文本，避免丢失前导零。粘贴时每行一人，例如 `2024001 张三 计科1班`。字段内有空格时用制表符或 CSV。导入自己的数据会清空示例。
 2. 打开「核对规则」，默认允许文档，扩展名留空表示不限。拖入收件目录或选择多个文件。
-3. 先处理「待人工确认」「名单外」「格式/大小异常」。点击文件可指定成员、忽略、恢复自动匹配。支持撤销最近 20 次数据操作，重置会清除当前会话。
+3. 先处理「待人工确认」「名单外」「文件异常」。点击文件可指定成员、忽略、恢复自动匹配。支持撤销最近 20 次数据操作，重置会清除当前会话。
 4. 点「复制催交通知」旁的箭头调整模板。可用变量为 `{count}`、`{deadline}`、`{list}`。主按钮直接复制。发送前核对待确认文件，纯文本 @ 不保证触发群聊提醒。
 5. 点「打包 ZIP」旁的箭头预览文件名。默认 `{id}_{name}.{ext}`，另支持 `{group}`、`{orig}`（原文件名去掉扩展名）和 `{seq}`（每人从 1 开始）。保留原扩展名，清理 Windows 非法字符和设备名，重名自动追加 `_2`、`_3`。主按钮直接打包。可选择最新、最大或保留全部。
 
 ### 核对口径与隐私
 
+- 「相同内容」标出字节完全一致的文件，即使文件名或提交人不同。在「文件异常」中搜索组号（如 `C001`）可查看同组文件，Excel 也会列出对应组号。请人工核实原因，仅有此提示的文件仍可打包。
+- 「核对规则 → 检查相同内容」默认开启。在 HTTPS 或 localhost 下，浏览器通过 Web Crypto 在本地逐个计算 SHA-256，仅比对大小相同的非空文件。大批量导入前可关闭。无法完成检查时会显示「内容未比对」。
 - 已提交、未交、重复提交按人数统计。已分配的异常文件也算收到。待确认、名单外和异常按文件计数，可能重叠。「全部」列出成员和未分配文件。筛选仅影响显示。
 - 唯一编号可区分同名。命中重复编号、编号与姓名冲突或命中多人时留给人工确认。统一全半角、大小写及不可见字符，常见形近字和近似姓名只作提示。短姓名、共用目录和重复编号需要核实。
-- ZIP 默认先剔除异常文件，再按重复策略选择。未分配、忽略及无法读取的文件不会打包。修改时间可能是下载时间。文件头只读前 16 字节，不能验证文件完整性或区分共用 ZIP 容器的 Office 格式。不会解压提交的压缩包。
+- ZIP 默认先剔除格式、大小或命名异常的文件，再按重复策略选择。未分配、忽略及无法读取的文件不会打包。修改时间可能是下载时间。文件头检查只读前 16 字节，不能验证文件完整性或区分共用 ZIP 容器的 Office 格式。不会解压提交的压缩包。
 - 生产版只加载同源静态资源，无上传接口、统计脚本或本地持久化。公开托管方可看到普通网页请求。需要隔离网络时，在本机启动静态服务。刷新或关闭标签页清空数据。剪贴板、下载的报告和压缩包可能包含个人信息。
 - 建议使用近期桌面版 Chrome 或 Edge。剪贴板需要 HTTPS 或 localhost，也可手动复制。只导入可信名单，超大表格和压缩包可能耗尽浏览器内存。
 

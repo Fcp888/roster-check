@@ -42,7 +42,10 @@ export function plan(audit: Audit, options: Options, strategy: Strategy) {
       submissions.filter(
         (f) =>
           !f.issues.includes("unreadable") &&
-          (options.includeIssues || !f.issues.length),
+          (options.includeIssues ||
+            f.issues.every(
+              (i) => i === "sameContent" || i === "contentUnchecked",
+            )),
       ),
       strategy,
     );
