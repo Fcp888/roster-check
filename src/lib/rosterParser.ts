@@ -92,6 +92,33 @@ export function parseText(text: string) {
   rows.push([...row, field]);
   return detect(rows);
 }
+export type ColumnKey = keyof Columns;
+export type TableDiagnostics = {
+  hasHeader: boolean;
+  duplicateColumns: [ColumnKey, ColumnKey][];
+  hasEncodingIssue: boolean;
+};
+export function inspectTable(table: Table): TableDiagnostics {
+  const keys: ColumnKey[] = ["id", "name", "group"];
+  const duplicateColumns: [ColumnKey, ColumnKey][] = [];
+  for (let i = 0; i < keys.length; i++) {
+    const col = table.columns[keys[i]];
+    if (col < 0) continue;
+    for (let j = i + 1; j < keys.length; j++) {
+      if (table.columns[keys[j]] === col) {
+        duplicateColumns.push([keys[i], keys[j]]);
+      }
+    }
+  }
+  const hasEncodingIssue = table.rows.some((row) =>
+    row.some((cell) => cell.includes("\uFFFD")),
+  );
+  return {
+    hasHeader: table.header >= 0,
+    duplicateColumns,
+    hasEncodingIssue,
+  };
+}
 export function members(table: Table): Member[] {
   const { columns: c, header, rows } = table;
   const mapped = Object.values(c).filter((n) => n >= 0);
@@ -118,7 +145,8 @@ export async function readRoster(file: File) {
       text = new TextDecoder("utf-16be").decode(buf);
     } else {
       text = new TextDecoder().decode(buf);
-      if (text.includes("\uFFFD")) text = new TextDecoder("gb18030").decode(buf);
+      if (text.includes("\uFFFD"))
+        text = new TextDecoder("gb18030").decode(buf);
     }
     return parseText(text);
   }

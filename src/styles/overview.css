@@ -1,0 +1,96 @@
+.summary {
+  background: linear-gradient(110deg, #f6fffc, white);
+}
+.metrics {
+  display: flex;
+  margin: 16px 0;
+}
+.metrics div {
+  flex: 1;
+  border-left: 1px solid var(--line);
+  padding-left: 4%;
+}
+.metrics div:first-child {
+  border: 0;
+  padding: 0;
+}
+.metrics strong {
+  font-size: 27px;
+}
+.metrics div:nth-child(2) {
+  color: var(--accent);
+}
+.metrics div:nth-child(3) {
+  color: #c05039;
+}
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+  display: block;
+  height: 8px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #e8eeef;
+}
+progress::-webkit-progress-bar {
+  background: #e8eeef;
+}
+progress::-webkit-progress-value {
+  background: #13ab88;
+}
+.group-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 4px 12px;
+  margin-top: 10px;
+  max-height: 168px;
+  overflow: auto;
+  padding: 4px;
+}
+.group-bars button {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr) auto 4em;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 8px;
+  text-align: right;
+}
+.group-bars span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.group-bars progress {
+  min-width: 0;
+  height: 6px;
+}
+.group-bars [aria-pressed="true"] {
+  background: #e3f7ef;
+  color: var(--accent);
+  border-color: #73bca9;
+}
+.next-step {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fff8e6;
+  border: 1px solid #f2dca6;
+  color: #875500;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.next-step button {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  border-color: #e6c675;
+  color: #875500;
+}

@@ -31,10 +31,10 @@ Open the app and click **体验示例数据** or switch to **EN → Try demo dat
 
 ### Check a collection
 
-1. Import the roster and verify the detected columns. Keep IDs as text in Excel to protect leading zeros. Pasted rows like `2024001 张三 计科1班` work. Use tabs or CSV for multi-word fields.
+1. Import the roster and verify the detected columns (use **Swap ID / Name** if reversed; encoding and duplicate-column hints appear inline). Keep IDs as text in Excel to protect leading zeros. Pasted rows like `2024001 张三 计科1班` work (**Insert sample** fills an example). Use tabs or CSV for multi-word fields.
 2. Set **Rules** and add submissions. Documents are the default. An empty allowlist permits any extension. Adding your own data replaces the demo.
 3. Review **Review**, **Unmatched** and **Issues**. Click a file to assign, ignore or restore automatic matching. Undo keeps up to 20 session changes. Reset clears the session.
-4. Open the arrow beside **Reminder** to edit `{count}`, `{deadline}` and `{list}`, download **Missing CSV** (UTF-8 BOM with spreadsheet formula escaping), or **Copy Markdown** for totals, group progress and grouped missing names. The main button copies the reminder. Check pending matches before sending. Plain text mentions may not notify recipients.
+4. Open the arrow beside **Reminder** to edit `{count}`, `{deadline}` and `{list}`, download **Missing CSV** (UTF-8 BOM with spreadsheet formula escaping), **Copy names only** for plain group notices, or **Copy Markdown** for totals, group progress and grouped missing names. The main button copies the reminder. Check pending matches before sending. Plain text mentions may not notify recipients.
 5. Use the arrow beside **Export ZIP** to preview names. The main button downloads the selected copies. **Excel** exports Summary, Members, File issues and **By group** with completion rates.
 
 ### Reading the results
@@ -68,10 +68,10 @@ Signature screening reads up to 16 bytes. DOCX, XLSX and ZIP share container sig
 
 ### 使用步骤
 
-1. 导入名单，预览并确认列。学号建议在 Excel 中存为文本，避免丢失前导零。粘贴时每行一人，例如 `2024001 张三 计科1班`。字段内有空格时用制表符或 CSV。导入自己的数据会清空示例。
+1. 导入名单，预览并确认列（支持一键「交换学号 / 姓名」，自动提示表头识别结果、重复选列与疑似乱码）。学号建议在 Excel 中存为文本，避免丢失前导零。粘贴时每行一人，例如 `2024001 张三 计科1班`（可点「填入示例」）。字段内有空格时用制表符或 CSV。导入自己的数据会清空示例。
 2. 打开「核对规则」，默认允许文档，扩展名留空表示不限。拖入收件目录或选择多个文件。
 3. 先处理「待人工确认」「名单外」「文件异常」。点击文件可指定成员、忽略、恢复自动匹配。支持撤销最近 20 次数据操作，重置会清除当前会话。
-4. 点「复制催交通知」旁的箭头，可编辑模板（`{count}`、`{deadline}`、`{list}`）、下载「未交 CSV」（含 UTF-8 BOM 和公式转义），或「复制 Markdown」获取汇总、分组进度和各组未交名单。主按钮直接复制通知。发送前核对待确认文件，纯文本 @ 不保证触发群聊提醒。
+4. 点「复制催交通知」旁的箭头，可编辑模板（`{count}`、`{deadline}`、`{list}`）、下载「未交 CSV」（含 UTF-8 BOM 和公式转义）、「仅复制未交姓名」，或「复制 Markdown」获取汇总、分组进度和各组未交名单。主按钮直接复制通知。发送前核对待确认文件，纯文本 @ 不保证触发群聊提醒。
 5. 点「打包 ZIP」旁的箭头预览文件名。默认 `{id}_{name}.{ext}`，另支持 `{group}`、`{orig}`（原文件名去掉扩展名）和 `{seq}`（每人从 1 开始）。保留原扩展名，清理 Windows 非法字符和设备名，重名自动追加 `_2`、`_3`。主按钮直接打包。可选择最新、最大或保留全部。
 
 ### 核对口径与隐私
@@ -88,6 +88,43 @@ Signature screening reads up to 16 bytes. DOCX, XLSX and ZIP share container sig
 ## Development
 
 Use Node.js 24 and npm. SheetJS CE is pinned to its distribution tarball in the lockfile. Installation needs access to npm and cdn.sheetjs.com.
+
+### Project structure
+
+```text
+src/
+  App.tsx                  Top-level shell wiring session controller, layout and modal host
+  main.tsx                 Entrypoint importing modular CSS in cascade order
+  hooks/
+    useCheckerSession.ts   Session state, 20-step undo history, actions and export handlers
+  components/
+    Modal.tsx              Accessible dialog wrapper (Escape & busy guards)
+    DropZone.tsx           Drag-and-drop import target for rosters and files/folders
+    OverviewCard.tsx       Hero workflow banner, overview metrics, group bars and review jump
+    ImportCards.tsx        Step 01 Roster and Step 02 Submissions cards
+    ResultsSection.tsx     Filter tabs, group/search controls and results table
+    WorkspacePanels.tsx    Modal panel contents (paste, map, rules, assign, copy, pack, reset)
+    ColumnMapper.tsx       Header/encoding/duplicate diagnostics, ID/Name swap and preview
+    RulesForm.tsx          Extension presets, size/naming/duplicate/signature/SHA-256 rules
+    AssignmentForm.tsx     Candidate quick-pick chips, member dropdown, auto-match and ignore
+  lib/
+    model.ts               Shared types, defaults and path/Unicode normalization helpers
+    rosterParser.ts        XLSX/XLS/CSV/TXT parsing (UTF-16 BOM / UTF-8 / GB18030) and column diagnostics
+    fileChecks.ts          macOS/Office junk filter, header checks, ingestion and SHA-256 hashing
+    matcher.ts             ID/name matching, similarity hints and duplicate selection
+    renamer.ts             Filename sanitization and collision-safe ZIP path planning
+    reports.ts             Labels, group stats, CSV/Markdown/reminder builders and sheet rows
+    exports.ts             XLSX, ZIP and DOM-mounted blob download helpers
+    outputs.ts             Re-export barrel for reports and exports
+    demo.ts                32-student sample class generator
+  styles/
+    tokens.css             Reset, variables and base button/layout utilities
+    layout.css             Header, hero, import cards, dropzones and footer
+    overview.css           Summary metrics, progress bars, group filters and review prompt
+    results.css            Toolbar, filter tabs, search input, table and tags
+    dialogs.css            Modal, form controls, diagnostic banners, chips, busy overlay and toast
+    responsive.css         Tablet/mobile (390px) layout fixes and print styles
+```
 
 ```sh
 npm ci

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   detect,
+  inspectTable,
   members,
   parseText,
   readRoster,
@@ -72,3 +73,50 @@ it.each(["xls", "xlsx"] as const)(
     expect(members(t)[0].id).toBe("0007");
   },
 );
+it("inspects header presence, duplicate column selections, and replacement characters", () => {
+  const clean = detect([
+    ["学号", "姓名", "班级"],
+    ["001", "张三", "1班"],
+  ]);
+  expect(inspectTable(clean)).toEqual({
+    hasHeader: true,
+    duplicateColumns: [],
+    hasEncodingIssue: false,
+  });
+  expect(
+    inspectTable({ ...clean, columns: { id: 0, name: 0, group: 2 } }),
+  ).toEqual({
+    hasHeader: true,
+    duplicateColumns: [["id", "name"]],
+    hasEncodingIssue: false,
+  });
+  const garbled = detect([["001", "\uFFFD\uFFFD"]]);
+  expect(inspectTable(garbled)).toEqual({
+    hasHeader: false,
+    duplicateColumns: [],
+    hasEncodingIssue: true,
+  });
+});
+it("decodes UTF-16LE and UTF-16BE BOM CSV/TXT files", async () => {
+  const text = "ID,Name\n001,张三";
+  const leBytes = new Uint8Array(2 + text.length * 2);
+  leBytes[0] = 0xff;
+  leBytes[1] = 0xfe;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    leBytes[2 + i * 2] = code & 0xff;
+    leBytes[2 + i * 2 + 1] = code >> 8;
+  }
+  const beBytes = new Uint8Array(2 + text.length * 2);
+  beBytes[0] = 0xfe;
+  beBytes[1] = 0xff;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    beBytes[2 + i * 2] = code >> 8;
+    beBytes[2 + i * 2 + 1] = code & 0xff;
+  }
+  const leTable = await readRoster(new File([leBytes], "roster-le.csv"));
+  const beTable = await readRoster(new File([beBytes], "roster-be.txt"));
+  expect(members(leTable)[0]).toMatchObject({ id: "001", name: "张三" });
+  expect(members(beTable)[0]).toMatchObject({ id: "001", name: "张三" });
+});

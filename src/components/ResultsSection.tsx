@@ -1,23 +1,45 @@
 import { useState } from "react";
 import {
   ChevronDown,
-  ClipboardList,
-  FileText,
-  Search,
   ChevronRight,
-  Inbox,
+  ClipboardList,
   Copy,
   FileSpreadsheet,
+  FileText,
   FolderArchive,
+  Inbox,
+  Search,
 } from "lucide-react";
-import type { Member, Audit, Checked } from "./lib/model";
-import { display, labels, review, type Translate } from "./lib/outputs";
+import type { Audit, Checked, Member } from "../lib/model";
+import { display, labels, review, type Translate } from "../lib/outputs";
+
 type Row = { member?: Member; submissions: Checked[] };
-export function Results({
+
+function getRowStatus(
+  member: Member | undefined,
+  submissions: Checked[],
+  tab: number,
+  people: Audit["people"],
+) {
+  if (!member) {
+    if (submissions[0].reason === "ignored") return 7;
+    return review(submissions[0]) ? 4 : 6;
+  }
+  if (submissions.length === 0) return 2;
+  const totalCount =
+    tab === 5
+      ? people.find((p) => p.member === member)!.submissions.length
+      : submissions.length;
+  return totalCount > 1 ? 3 : 1;
+}
+
+export function ResultsSection({
   data,
   groups,
   group,
   setGroup,
+  tab,
+  setTab,
   t,
   edit,
   copy,
@@ -30,14 +52,15 @@ export function Results({
   groups: ReadonlyMap<string, { group: string }>;
   group?: string;
   setGroup: (value: string | undefined) => void;
+  tab: number;
+  setTab: (value: number) => void;
   t: Translate;
   edit: (item: Checked) => void;
   copy: () => void;
   xlsx: () => void;
   pack: () => void;
 }) {
-  const [tab, setTab] = useState(0),
-    [q, search] = useState("");
+  const [query, setQuery] = useState("");
   const people =
     group === undefined
       ? data.people
@@ -81,9 +104,10 @@ export function Results({
       alone(files.filter((p) => p.reason === "ignored")),
     ],
   ];
+  const needle = query.trim().normalize("NFKC").toLowerCase();
   const rows = tabs[tab][1].filter(
     ({ member: m, submissions: s }) =>
-      !q.trim() ||
+      !needle ||
       [
         m && display(m),
         ...s.flatMap((f) => [
@@ -95,9 +119,10 @@ export function Results({
         .join(" ")
         .normalize("NFKC")
         .toLowerCase()
-        .includes(q.trim().normalize("NFKC").toLowerCase()),
+        .includes(needle),
   );
   const { issues, reasons } = labels(t);
+
   return (
     <section className="card results">
       <div className="line toolbar">
@@ -155,7 +180,7 @@ export function Results({
         </div>
       </div>
       <div className="line filters">
-        <div className="tabs">
+        <div className="tabs" role="group" aria-label={t("筛选状态", "Status")}>
           {tabs.map(([name, items], i) =>
             i === 7 && !items.length && tab !== 7 ? null : (
               <button
@@ -191,12 +216,18 @@ export function Results({
             <input
               aria-label={t("搜索", "Search")}
               type="search"
-              value={q}
+              value={query}
               placeholder={t(
                 "姓名、编号、文件、组号",
                 "Name, ID, file, group ID",
               )}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.stopPropagation();
+                  setQuery("");
+                }
+              }}
             />
           </label>
         </div>
@@ -236,20 +267,7 @@ export function Results({
             </thead>
             <tbody>
               {rows.map(({ member: m, submissions: s }) => {
-                const status = !m
-                  ? s[0].reason === "ignored"
-                    ? 7
-                    : review(s[0])
-                      ? 4
-                      : 6
-                  : s.length === 0
-                    ? 2
-                    : (tab === 5
-                          ? people.find((p) => p.member === m)!.submissions
-                              .length
-                          : s.length) > 1
-                      ? 3
-                      : 1;
+                const status = getRowStatus(m, s, tab, people);
                 return (
                   <tr key={m && tab !== 5 ? "m" + m.key : "f" + s[0].file.key}>
                     <td>
@@ -280,7 +298,7 @@ export function Results({
                                     ? " · " +
                                       f.candidates
                                         .slice(0, 3)
-                                        .map((m) => m.name)
+                                        .map((candidate) => candidate.name)
                                         .join(" / ")
                                     : ""}
                                 </small>

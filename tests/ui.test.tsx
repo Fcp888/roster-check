@@ -312,3 +312,69 @@ it("loads demo, changes language, assigns a file, undoes, resets and pastes a ro
   click("Import · 2");
   expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
 });
+
+it("supports ID/Name swap, duplicate-column warning, plain missing names copy, and review quick-jump", async () => {
+  const { el, click, wait, flushSync, window } = await mount();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+
+  click("EN");
+  // Load demo and verify Review jump button and candidate quick-pick chip.
+  click("Try demo data");
+  await wait(".next-step button");
+  expect(el(".next-step").textContent).toContain("2 files need manual review");
+  click("Review now");
+  expect(el(".tabs [aria-pressed=true]").textContent).toBe("Review2");
+  const typoRow = Array.from(document.querySelectorAll(".file")).find((btn) =>
+    btn.textContent?.includes("唐浩宇.pdf"),
+  ) as HTMLButtonElement;
+  flushSync(() => typoRow.click());
+  const chip = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(".candidate-chips button"),
+  ).find((btn) => btn.textContent?.includes("唐皓宇"));
+  expect(chip).toBeTruthy();
+  flushSync(() => chip!.click());
+  expect(el(".tabs [aria-pressed=true]").textContent).toBe("Review1");
+
+  click("Reset");
+  click("Clear session");
+  click("Paste text");
+  click("Insert sample");
+  expect((el("dialog textarea") as HTMLTextAreaElement).value).toContain(
+    "2024001 张三",
+  );
+  click("Preview");
+  await wait("dialog fieldset:not([disabled]) select");
+  // Trigger duplicate column collision, clear it, then verify Swap ID / Name.
+  const selects = () =>
+    document.querySelectorAll<HTMLSelectElement>("dialog select");
+  flushSync(() => {
+    selects()[2].value = "0";
+    selects()[2].dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  expect(el('dialog [role="status"]').textContent).toContain("same column");
+  flushSync(() => {
+    selects()[2].value = "1";
+    selects()[2].dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+  expect(el('dialog [role="status"]')).toBeNull();
+  click("Swap ID / Name");
+  expect(selects()[1].value).toBe("1");
+  expect(selects()[2].value).toBe("0");
+  click("Swap ID / Name");
+  expect(selects()[1].value).toBe("0");
+  expect(selects()[2].value).toBe("1");
+  click("Import · 2");
+  expect(el(".next-step").textContent).toContain("Roster ready (2 members)");
+  expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+
+  // Copy plain missing names from reminder menu.
+  flushSync(() => el('[aria-label="Edit reminder"]').click());
+  click("Copy names only");
+  await wait(".toast");
+  expect(writeText).toHaveBeenCalledWith("张三, 李四");
+  expect(el(".toast").textContent).toBe("Copied 2 missing names");
+});

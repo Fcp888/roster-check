@@ -14,6 +14,7 @@ import {
   review,
   groupStats,
   missingCsvRows,
+  plainMissingNames,
   markdownSummary,
 } from "../src/lib/outputs";
 import { file, student, students } from "./fixtures";
@@ -158,6 +159,8 @@ it("groups reminders and substitutes tokens", () => {
   expect(reminder(students, "{count} {deadline}\n{list}", "Fri", en)).toEqual(
     "2 Fri\n一班 (2)  @张三 @李四",
   );
+  expect(plainMissingNames(students, zh)).toBe("张三、李四");
+  expect(plainMissingNames(students, en)).toBe("张三, 李四");
 });
 it("escapes quotes, delimiters and spreadsheet formulas", () => {
   expect(csv([["=abc", "+123", "@test", ' a,"b"']])).toEqual(

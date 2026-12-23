@@ -1,0 +1,117 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    14px/1.55 Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei UI",
+    "PingFang SC",
+    sans-serif;
+  color: #19283a;
+  background: #f5f8fa;
+  --muted: #64748b;
+  --accent: #007f64;
+  --line: #dfe6ec;
+  --shadow: 0 2px 4px #162c4304, 0 4px 16px #162c4303;
+}
+body,
+p,
+h1,
+h2 {
+  margin: 0;
+}
+svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  vertical-align: middle;
+  stroke-width: 1.85;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+.lang,
+.brand,
+h2,
+.actions,
+.line,
+.privacy,
+footer,
+.loaded,
+.search,
+.check,
+.busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+button {
+  border: 1px solid #d8e0e6;
+  box-shadow: 0 1px 2px #19304908;
+  background: white;
+  border-radius: 8px;
+  font-weight: 550;
+  min-height: 36px;
+  padding: 7px 14px;
+  cursor: pointer;
+  justify-content: center;
+  white-space: nowrap;
+  transition:
+    background 0.16s,
+    border-color 0.16s,
+    color 0.16s;
+}
+button:hover:not(:disabled) {
+  background: #f0faf7;
+  border-color: #8ccaba;
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: white;
+  box-shadow: 0 2px 4px #005d4720;
+}
+button.primary:hover:not(:disabled) {
+  background: #006b54;
+  color: white;
+}
+button.plain,
+.tabs button,
+.lang button,
+.file,
+.target {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  min-height: 0;
+}
+button.plain {
+  font-size: 13px;
+  color: #4e6276;
+  padding: 5px;
+  gap: 6px;
+}
+:focus-visible {
+  outline: 3px solid #69cbb5;
+  outline-offset: 2px;
+}
+.wrap {
+  width: min(1180px, 92%);
+  margin: auto;
+}
+.line {
+  justify-content: space-between;
+}
