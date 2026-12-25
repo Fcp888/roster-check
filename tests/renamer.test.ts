@@ -101,3 +101,20 @@ it("filters before choosing duplicates and never exports unassigned files", () =
     ),
   ).toEqual(["bad"]);
 });
+it("strips separator before {ext} for both dot and underscore templates without trimming names", () => {
+  const a = audit(
+    [student("2024001", "张三"), student("2024002", "李四_")],
+    [file("2024001.pdf", "1"), file("2024002.pdf", "2")],
+    defaults,
+  );
+  expect(
+    plan(a, { ...initialOptions, template: "{id}_{name}_{ext}" }, "keep-latest").map(
+      (p) => p.path,
+    ),
+  ).toEqual(["2024001_张三.pdf", "2024002_李四_.pdf"]);
+  expect(
+    plan(a, { ...initialOptions, template: "{id}_{name}{ext}" }, "keep-latest").map(
+      (p) => p.path,
+    ),
+  ).toEqual(["2024001_张三.pdf", "2024002_李四_.pdf"]);
+});

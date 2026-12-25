@@ -21,7 +21,11 @@ export function DropZone({
         e.preventDefault();
         e.currentTarget.classList.add("over");
       }}
-      onDragLeave={(e) => e.currentTarget.classList.remove("over")}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          e.currentTarget.classList.remove("over");
+        }
+      }}
       onDrop={(e) => {
         e.preventDefault();
         e.currentTarget.classList.remove("over");

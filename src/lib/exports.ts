@@ -33,14 +33,24 @@ export async function excel(data: Sheets) {
   );
 }
 
-export async function zip(plan: Planned[], report?: Sheets) {
+export async function zip(
+  plan: Planned[],
+  report?: Sheets,
+  memberRows?: (string | number)[][],
+) {
   const JSZip = (await import("jszip")).default;
   const archive = new JSZip();
   for (const item of plan)
     archive.file(item.path, await item.record.file.blob.arrayBuffer(), {
       date: new Date(item.record.file.modified),
     });
-  if (report) archive.file(reportName, csv(Object.values(report)[1]));
+  if (memberRows) {
+    archive.file(reportName, csv(memberRows));
+  } else if (report) {
+    const rows = report["成员明细"] ?? report["Members"];
+    if (!rows) throw new Error("Missing Members sheet");
+    archive.file(reportName, csv(rows));
+  }
   return archive.generateAsync({ type: "blob" });
 }
 

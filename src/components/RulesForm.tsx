@@ -36,7 +36,7 @@ export function RulesForm({
             update({
               allowed: e.target.value
                 .toLowerCase()
-                .split(/[\s,.，;]+/)
+                .split(/[\s,.，;；、]+/)
                 .filter(Boolean),
             });
           }}

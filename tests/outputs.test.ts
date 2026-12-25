@@ -268,3 +268,38 @@ it("round-trips the demo through both export formats", async () => {
       await item.record.file.blob.text(),
     );
 });
+it("writes Members CSV by sheet name regardless of key order and rejects missing sheet", async () => {
+  const data = grouped();
+  const enSheets = sheets(data, [], en);
+  const reordered = {
+    "By group": enSheets["By group"],
+    Summary: enSheets.Summary,
+    Members: enSheets.Members,
+    "File issues": enSheets["File issues"],
+  };
+  const enZip = await JSZip.loadAsync(
+    await (await zip([], reordered)).arrayBuffer(),
+  );
+  expect(await enZip.file(reportName)!.async("string")).toBe(
+    csv(enSheets.Members),
+  );
+  const zhSheets = sheets(data, [], zh);
+  const zhReordered = {
+    分组统计: zhSheets.分组统计,
+    汇总: zhSheets.汇总,
+    成员明细: zhSheets.成员明细,
+  };
+  const zhZip = await JSZip.loadAsync(
+    await (await zip([], zhReordered)).arrayBuffer(),
+  );
+  expect(await zhZip.file(reportName)!.async("string")).toBe(
+    csv(zhSheets.成员明细),
+  );
+  const explicitZip = await JSZip.loadAsync(
+    await (await zip([], undefined, [["ID", "Name"]])).arrayBuffer(),
+  );
+  expect(await explicitZip.file(reportName)!.async("string")).toBe(
+    csv([["ID", "Name"]]),
+  );
+  await expect(zip([], { Only: [["a"]] })).rejects.toThrow("Missing Members sheet");
+});

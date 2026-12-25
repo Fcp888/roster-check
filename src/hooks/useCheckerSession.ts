@@ -61,6 +61,9 @@ export function useCheckerSession() {
 
   useEffect(() => {
     document.documentElement.lang = en ? "en" : "zh-CN";
+    document.title = en
+      ? "Roster Check · Submission checker"
+      : "收件核对台 · Roster Check";
   }, [en]);
 
   const [session, setSession] = useState<Session>(initialSession);
@@ -231,6 +234,15 @@ export function useCheckerSession() {
       const batch = await ingest(await inputs, previous.length);
       if (!batch.files.length) {
         if (!batch.skipped) throw Error();
+        if (session.demo) {
+          setNotice(
+            t(
+              `未发现可导入文件（已跳过 ${batch.skipped} 个系统或隐藏文件），当前示例数据保持不变。`,
+              `No valid files found (${batch.skipped} system or hidden files skipped). Demo data unchanged.`,
+            ),
+          );
+          return;
+        }
         return commit({ skipped: skipped + batch.skipped });
       }
       const files = await hashCandidates(

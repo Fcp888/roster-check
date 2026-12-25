@@ -378,3 +378,22 @@ it("supports ID/Name swap, duplicate-column warning, plain missing names copy, a
   expect(writeText).toHaveBeenCalledWith("张三, 李四");
   expect(el(".toast").textContent).toBe("Copied 2 missing names");
 });
+
+it("splits allowed extensions on Chinese semicolons and enumeration commas in RulesForm", async () => {
+  const { el, click, flushSync, window } = await mount();
+  click("EN");
+  click("Rules");
+  const extInput = el('dialog input[placeholder="pdf, docx"]') as HTMLInputElement;
+  flushSync(() => {
+    Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(extInput, "pdf；docx、png，zip;JPG");
+    extInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  click("Apply rules");
+  click("Rules");
+  expect((el('dialog input[placeholder="pdf, docx"]') as HTMLInputElement).value).toBe(
+    "pdf, docx, png, zip, jpg",
+  );
+});

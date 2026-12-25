@@ -71,7 +71,9 @@ export function plan(audit: Audit, options: Options, strategy: Strategy) {
       const suffix = ext ? "." + safe(ext, 24) : "";
       const body =
         template.endsWith("{ext}") && ext
-          ? raw.slice(0, -ext.length).replace(/\.$/, "")
+          ? /[._]\{ext\}$/.test(template)
+            ? raw.slice(0, -ext.length - 1)
+            : raw.slice(0, -ext.length)
           : raw;
       const sequence =
         kept.length > 1 && i > 0 && !template.includes("{seq}")
